@@ -77,5 +77,5 @@ def test_resources_model_mpi_defaults():
 def test_resources_model_mpi_unknown_code_defaults():
     """Codes outside MPI_CAPABLE_CODES fall back to the same defaults."""
     model = MultiCodeResourcesModel()
-    assert model.code_withmpi("pw") is False
-    assert model.code_num_mpiprocs("pw") == 1
+    assert model.code_withmpi("tb2j") is False
+    assert model.code_num_mpiprocs("tb2j") == 1

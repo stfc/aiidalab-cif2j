@@ -131,21 +131,34 @@ class Cif2JProcess:
         # `metadata.options.resources` from the protocol/structure (and forces
         # `wannier90.x` serial unless `wannier90_withmpi` is set); when it's
         # set, `resources` is left at the protocol default of
-        # `{"num_machines": 1}` (no explicit process count), so we set
-        # `resources_model.wannier90_num_mpiprocs` directly on the returned
-        # builder below. `pw`/`pw2wannier90` resources *can* be overridden too
-        # (an `overrides` dict is forwarded all the way down to each
-        # `PwBaseWorkChain`), but this app doesn't expose that yet, since it
-        # also needs `-npools` to be set sensibly alongside any process
-        # count. `tb2j` (`wann2J.py`) isn't MPI-capable at all (`aiida-cif2j`'s
-        # README has its `Code` configured with `with_mpi: false`), so
-        # `resources_model` has no MPI trait for it.
+        # `{"num_machines": 1}` (no explicit process count), so we set each
+        # MPI-capable code's chosen process count directly on the returned
+        # builder below. `tb2j` (`wann2J.py`) isn't MPI-capable at all
+        # (`aiida-cif2j`'s README has its `Code` configured with
+        # `with_mpi: false`), so `resources_model` has no MPI trait for it.
         builder = workchain.get_builder_from_protocol(**builder_kwargs)
 
         if resources_model.wannier90_withmpi:
             builder.wannier90.wannier90.metadata.options.resources = {
                 "num_machines": 1,
                 "num_mpiprocs_per_machine": resources_model.wannier90_num_mpiprocs,
+            }
+
+        if resources_model.pw_withmpi:
+            # `nscf.pw.code` can be `None` for some projection types/pseudopotentials,
+            # mirroring the same guard in `WannierTB2JWorkChain.get_builder_from_protocol`.
+            for namespace in ("scf", "nscf"):
+                sub_builder = getattr(builder, namespace)
+                if sub_builder.pw.code is not None:
+                    sub_builder.pw.metadata.options.resources = {
+                        "num_machines": 1,
+                        "num_mpiprocs_per_machine": resources_model.pw_num_mpiprocs,
+                    }
+
+        if resources_model.pw2wannier90_withmpi:
+            builder.pw2wannier90.pw2wannier90.metadata.options.resources = {
+                "num_machines": 1,
+                "num_mpiprocs_per_machine": resources_model.pw2wannier90_num_mpiprocs,
             }
 
         self.node = submit(builder)

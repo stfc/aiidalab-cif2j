@@ -10,12 +10,13 @@ OPTIONAL_CODES = ("projwfc", "open_grid")
 
 #: Codes that actually run under MPI. ``pw``/``pw2wannier90`` resources are
 #: computed internally by ``Wannier90BandsWorkChain`` from the protocol/
-#: structure (no override exposed, so no MPI controls are shown for them
-#: either, see ``aiidalab_cif2j.process`` for how that could be done via an
-#: ``overrides`` dict if ever needed). ``tb2j`` (``wann2J.py``) is a
-#: single-process Python script; ``aiida-cif2j``'s own README documents
-#: setting ``with_mpi: false`` on its ``Code``, so it's excluded here too.
-MPI_CAPABLE_CODES = ("wannier90",)
+#: structure, but ``aiidalab_cif2j.process`` overrides the process count
+#: directly on the builder (``builder.scf``/``builder.nscf``/
+#: ``builder.pw2wannier90``) afterwards, same as it does for ``wannier90``
+#: below. ``tb2j`` (``wann2J.py``) is a single-process Python script;
+#: ``aiida-cif2j``'s own README documents setting ``with_mpi: false`` on its
+#: ``Code``, so it's excluded here.
+MPI_CAPABLE_CODES = ("pw", "pw2wannier90", "wannier90")
 
 
 class MultiCodeResourcesModel(tl.HasTraits):
@@ -38,11 +39,15 @@ class MultiCodeResourcesModel(tl.HasTraits):
 
     #: MPI settings for the codes in :data:`MPI_CAPABLE_CODES`. ``wannier90``
     #: is forced to single-task resources by ``get_builder_from_protocol``
-    #: unless ``wannier90_withmpi`` is set (see ``aiida_cif2j.workflows.wannier``);
-    #: ``wannier90_num_mpiprocs`` is not yet forwarded anywhere, since that
-    #: workflow only exposes a boolean switch, not a process count.
+    #: unless ``wannier90_withmpi`` is set (see ``aiida_cif2j.workflows.wannier``).
+    #: ``pw``/``pw2wannier90`` process counts are applied directly onto the
+    #: builder by ``aiidalab_cif2j.process`` when their ``_withmpi`` flag is set.
     wannier90_withmpi = tl.Bool(False).tag(sync=True)
     wannier90_num_mpiprocs = tl.Int(1).tag(sync=True)
+    pw_withmpi = tl.Bool(False).tag(sync=True)
+    pw_num_mpiprocs = tl.Int(1).tag(sync=True)
+    pw2wannier90_withmpi = tl.Bool(False).tag(sync=True)
+    pw2wannier90_num_mpiprocs = tl.Int(1).tag(sync=True)
 
     process_label = tl.Unicode("").tag(sync=True)
     process_description = tl.Unicode("").tag(sync=True)

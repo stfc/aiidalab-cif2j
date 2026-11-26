@@ -119,3 +119,58 @@ def test_submit_process_builds_and_submits():
     assert call_kwargs["pseudo_family"] == "SSSP/1.3/PBE/efficiency"
     assert call_kwargs["protocol"] == "moderate"
     assert "magnetic_elements" not in call_kwargs
+
+
+def _fake_pw_builder_namespace(*, code="pw@localhost"):
+    return SimpleNamespace(
+        pw=SimpleNamespace(code=code, metadata=SimpleNamespace(options=SimpleNamespace()))
+    )
+
+
+def test_submit_process_applies_qe_mpi_resources():
+    """pw_withmpi/pw2wannier90_withmpi apply the chosen process counts to the builder."""
+    _install_fake_wannier90_workflows_module()
+
+    model = _fake_main_app_model(structure_file=object())
+    model.resources_model.pw_code = "pw@localhost"
+    model.resources_model.pw2wannier90_code = "pw2wannier90@localhost"
+    model.resources_model.wannier90_code = "wannier90@localhost"
+    model.resources_model.tb2j_code = "tb2j@localhost"
+    model.workflow_model.pseudo_family = "SSSP/1.3/PBE/efficiency"
+    model.resources_model.pw_withmpi = True
+    model.resources_model.pw_num_mpiprocs = 4
+    model.resources_model.pw2wannier90_withmpi = True
+    model.resources_model.pw2wannier90_num_mpiprocs = 2
+
+    fake_builder = SimpleNamespace(
+        scf=_fake_pw_builder_namespace(),
+        nscf=_fake_pw_builder_namespace(code=None),
+        pw2wannier90=SimpleNamespace(
+            pw2wannier90=SimpleNamespace(metadata=SimpleNamespace(options=SimpleNamespace()))
+        ),
+    )
+    fake_workchain = SimpleNamespace(
+        get_builder_from_protocol=mock.Mock(return_value=fake_builder)
+    )
+    fake_node = SimpleNamespace(label="", description="")
+
+    process = Cif2JProcess(model)
+    with (
+        mock.patch("aiidalab_cif2j.process.load_code", side_effect=lambda label: label),
+        mock.patch(
+            "aiidalab_cif2j.process.WorkflowFactory", return_value=fake_workchain
+        ),
+        mock.patch("aiidalab_cif2j.process.submit", return_value=fake_node),
+    ):
+        process.submit_process()
+
+    assert fake_builder.scf.pw.metadata.options.resources == {
+        "num_machines": 1,
+        "num_mpiprocs_per_machine": 4,
+    }
+    # nscf's `pw.code` is `None`, so it must be skipped rather than raising.
+    assert not hasattr(fake_builder.nscf.pw.metadata.options, "resources")
+    assert fake_builder.pw2wannier90.pw2wannier90.metadata.options.resources == {
+        "num_machines": 1,
+        "num_mpiprocs_per_machine": 2,
+    }
