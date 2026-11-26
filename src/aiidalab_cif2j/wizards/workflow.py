@@ -36,8 +36,7 @@ def _pseudo_family_warning_html(pseudo_family_labels: list[str]) -> str:
         return ""
     return (
         "<p style='color:#b35900;'>No pseudopotential families installed."
-        " Run e.g. <code>aiida-pseudo install sssp</code> in this"
-        " environment, then reload the app.</p>"
+        ' Use the "Manage" window to install one.'
     )
 
 
