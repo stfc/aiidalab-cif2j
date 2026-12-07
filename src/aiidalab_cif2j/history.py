@@ -17,9 +17,16 @@ from aiidalab_cif2j.models.process import ProcessModel
 class HistoryApp:
     """The process history page's main app."""
 
-    def __init__(self):
-        """HistoryApp constructor."""
-        self.model = HistoryModel()
+    def __init__(self, process_uuid: str | None = None):
+        """
+        HistoryApp constructor.
+
+        Parameters
+        ----------
+        process_uuid : str | None
+            Uuid of a process to pre-select in the history view, if any.
+        """
+        self.model = HistoryModel(process_uuid=process_uuid)
         self.view = HistoryAppView(self.model)
         display(self.view)
 
@@ -100,6 +107,8 @@ class HistoryAppView(ipw.VBox):
             (self.node_view, "node"),
             transform=lambda nodes: nodes[0] if nodes else None,
         )
+        self.model.observe(self._sync_lookup_selection, "process_uuid")
+        self._sync_lookup_selection({"new": self.model.process_uuid})
 
         super().__init__(
             layout={},
@@ -124,3 +133,18 @@ class HistoryAppView(ipw.VBox):
         if self.lookup_widget.data_object is not None:
             self.model.process_uuid = self.lookup_widget.data_object.uuid
         return
+
+    def _sync_lookup_selection(self, change) -> None:
+        """Select the matching lookup dropdown entry for the model's process, if any.
+
+        Leaves the dropdown at its default "blank" placeholder when the
+        process isn't among the lookup widget's currently searched results
+        (e.g. it falls outside the default date range or node-type filter).
+        """
+        process_uuid = change["new"]
+        if not process_uuid:
+            return
+        for _label, node in self.lookup_widget.results.options:
+            if node and getattr(node, "uuid", None) == process_uuid:
+                self.lookup_widget.results.value = node
+                return
